@@ -169,7 +169,8 @@ export default function AppShell({ children }) {
   useEffect(() => {
     if (session === undefined || STANDALONE.includes(pathname)) return;
     if (!session && pathname !== '/login') router.replace('/login');
-    if (session && pathname === '/login') router.replace('/');
+    // after login (or when opening the site's main address) go straight to the user's own screen
+    if (session && role && role !== 'pending' && role !== 'error' && role !== 'removed' && (pathname === '/login' || pathname === '/')) router.replace(homeFor(role));
     if (role && role !== 'pending' && !isMaster && MASTER_ONLY.some((p) => pathname.startsWith(p))) router.replace(homeFor(role));
   }, [session, pathname, router, role, isMaster]);
 
@@ -194,6 +195,8 @@ export default function AppShell({ children }) {
   if (STANDALONE.includes(pathname)) return children;
   if (session === undefined) return <Center><p className="text-slate-400">Loading…</p></Center>;
   if (!session) return pathname === '/login' ? children : <Center><p className="text-slate-400">Redirecting…</p></Center>;
+  // logged in but still on the login page: show a loader, not the login form, while we move on
+  if (pathname === '/login' && profile && !['pending', 'error', 'removed'].includes(profile.role)) return <Center><p className="text-slate-400">Opening…</p></Center>;
   if (!profile) return <Center><p className="text-slate-400">Loading profile…</p></Center>;
 
   if (profile.role === 'error') {

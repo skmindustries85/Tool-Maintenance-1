@@ -119,6 +119,7 @@ export default function MasterPage() {
                 <Btn variant="ghost" onClick={() => setModal({ type: 'transfer', tool: t })}>Send → Active</Btn>
                 <Btn variant="ghost" onClick={() => setModal({ type: 'adjust', tool: t })}>Adjust</Btn>
                 <Btn variant="ghost" onClick={() => setModal({ type: 'edit', tool: t })}>Edit</Btn>
+                <Btn variant="ghost" className="!border-red-200 !text-red-600 hover:!bg-red-50" onClick={() => setModal({ type: 'delete', tool: t })}>Delete</Btn>
               </div>
             </Td>
           </tr>
@@ -200,6 +201,22 @@ export default function MasterPage() {
           onSubmit={async (v) => {
             await rpc('transfer_to_active', { p_tool: modal.tool.id, p_qty: v.qty, p_remark: v.remark || null });
             await done(`${v.qty} ${modal.tool.unit} sent to Active store`);
+          }}
+        />
+      )}
+
+      {modal?.type === 'delete' && (
+        <FormModal
+          title={`Delete ${modal.tool.name}`}
+          intro={`This permanently deletes the tool ${modal.tool.code} and ALL its history – stock movements, shop-floor issues, token requests and notes – for both Master and Active store. Current stock: Master ${modal.tool.master_qty}, Active store ${modal.tool.secondary_qty} ${modal.tool.unit}. This cannot be undone. To keep the history, set the tool Inactive with Edit instead.`}
+          fields={[{ name: 'confirm', label: `Type the tool code “${modal.tool.code}” to confirm`, required: true, placeholder: modal.tool.code }]}
+          submitLabel="Delete permanently"
+          variant="red"
+          onClose={close}
+          onSubmit={async (v) => {
+            if ((v.confirm || '').trim() !== modal.tool.code) throw new Error(`Type ${modal.tool.code} exactly to confirm`);
+            await rpc('delete_tool', { p_tool: modal.tool.id, p_confirm: v.confirm.trim() });
+            await done(`${modal.tool.name} and its history deleted`);
           }}
         />
       )}
