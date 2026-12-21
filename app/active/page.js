@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '@/components/AppShell';
 import { sb, rpc, tokenNo, fmtDate } from '@/lib/supabase';
 import { Btn, Card, ClassPill, FormModal, PageHeader, Pill, SearchBox, StockCell, Table, Tabs, Td, CLASS_TABS } from '@/components/ui';
-import { toolFields, toolDefaults, addToolArgs } from '@/components/toolForm';
+import { toolFields, toolDefaults, addToolArgs, pendingToolArgs } from '@/components/toolForm';
 import TokenRequest from '@/components/TokenRequest';
 import { downloadStockReport } from '@/lib/csv';
 
@@ -85,11 +85,26 @@ export default function ActivePage() {
 
       {!isMaster && awaiting.length > 0 && (
         <Card className="mb-5 border-violet-200 p-4">
-          <h2 className="mb-2 font-semibold">Tools waiting for master approval</h2>
-          <ul className="space-y-1 text-sm">
+          <h2 className="mb-1 font-semibold">Tools waiting for master approval</h2>
+          <p className="mb-2 text-xs text-slate-500">Sent the wrong details? Edit or withdraw your tool until the master approves it.</p>
+          <ul className="divide-y divide-slate-100 text-sm">
             {awaiting.map((t) => (
-              <li key={t.id} className="flex items-center gap-2">
-                <Pill tone="violet">Pending</Pill> <b>{t.name}</b> <span className="font-mono text-xs text-slate-500">{t.code}</span>
+              <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span className="flex min-w-0 flex-wrap items-center gap-2">
+                  <Pill tone="violet">Pending</Pill> <b>{t.name}</b>
+                  <span className="font-mono text-xs text-slate-500">{t.code}</span>
+                  <span className="text-xs text-slate-500">{t.tool_type}{t.spec ? ` · ${t.spec}` : ''}</span>
+                </span>
+                {t.created_by === profile.id ? (
+                  <span className="flex gap-1">
+                    <Btn variant="ghost" onClick={() => setModal({ type: 'editPending', tool: t })}>Edit</Btn>
+                    <Btn variant="ghost" className="!border-red-200 !text-red-600 hover:!bg-red-50" onClick={async () => {
+                      if (!confirm(`Withdraw ${t.code} ${t.name}? It will be removed from the approval list.`)) return;
+                      try { await rpc('withdraw_tool', { p_tool: t.id }); await done(`${t.name} withdrawn`); }
+                      catch (e) { notify(e.message, 'error'); }
+                    }}>Withdraw</Btn>
+                  </span>
+                ) : <span className="text-xs text-slate-400">sent by another user</span>}
               </li>
             ))}
           </ul>
@@ -98,10 +113,10 @@ export default function ActivePage() {
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Tabs value={cls} onChange={setCls} options={CLASS_TABS} />
-        <SearchBox value={q} onChange={setQ} placeholder="Search code, name, size…" />
+        <SearchBox value={q} onChange={setQ} placeholder="Search brand, name, size…" />
       </div>
 
-      <Table head={['Code', 'Tool', 'Class', 'Ready to issue', 'Min', 'On shop floor', 'Master', 'Actions']} empty={list.length === 0 && 'No tools.'}>
+      <Table head={['Brand', 'Tool', 'Class', 'Ready to issue', 'Min', 'On shop floor', 'Master', 'Actions']} empty={list.length === 0 && 'No tools.'}>
         {list.map((t) => (
           <tr key={t.id}>
             <Td className="font-mono text-xs">{t.code}</Td>
@@ -125,6 +140,21 @@ export default function ActivePage() {
           </tr>
         ))}
       </Table>
+
+      {modal?.type === 'editPending' && (
+        <FormModal
+          title={`Correct ${modal.tool.code} ${modal.tool.name}`}
+          intro="Still waiting for master approval – you can change any detail."
+          fields={toolFields}
+          initial={{ ...modal.tool, spec: modal.tool.spec || '' }}
+          submitLabel="Save changes"
+          onClose={() => setModal(null)}
+          onSubmit={async (v) => {
+            await rpc('update_pending_tool', pendingToolArgs(modal.tool.id, v));
+            await done('Tool details updated');
+          }}
+        />
+      )}
 
       {modal?.type === 'issue' && (
         <FormModal

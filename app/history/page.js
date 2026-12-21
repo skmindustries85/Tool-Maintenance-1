@@ -33,7 +33,7 @@ export default function HistoryPage() {
   const list = rows.filter((r) => `${r.tool?.code} ${r.tool?.name} ${r.ref || ''} ${r.remark || ''}`.toLowerCase().includes(q.toLowerCase()));
 
   function exportCsv() {
-    const head = ['Date', 'Type', 'Tool code', 'Tool', 'Qty', 'From', 'To', 'Ref', 'Remark', 'User'];
+    const head = ['Date', 'Type', 'Brand', 'Tool', 'Qty', 'From', 'To', 'Ref', 'Remark', 'User'];
     // Prefix cells that Excel would run as a formula (=, +, -, @, tab, CR)
     const esc = (v) => {
       let s = String(v ?? '');

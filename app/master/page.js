@@ -92,14 +92,14 @@ export default function MasterPage() {
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Tabs value={cls} onChange={setCls} options={CLASS_TABS} />
-        <SearchBox value={q} onChange={setQ} placeholder="Search code, name, size…" />
+        <SearchBox value={q} onChange={setQ} placeholder="Search brand, name, size…" />
         <label className="flex items-center gap-2 text-sm text-slate-600">
           <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Show inactive
         </label>
       </div>
 
       <Table
-        head={['Code', 'Tool', 'Class', 'Master stock', 'Min', 'Active store', 'Actions']}
+        head={['Brand', 'Tool', 'Class', 'Master stock', 'Min', 'Active store', 'Actions']}
         empty={list.length === 0 && (tools.length === 0 ? 'No tools yet – click “Add tool”.' : 'Nothing matches.')}
       >
         {list.map((t) => (
@@ -208,8 +208,8 @@ export default function MasterPage() {
       {modal?.type === 'delete' && (
         <FormModal
           title={`Delete ${modal.tool.name}`}
-          intro={`This permanently deletes the tool ${modal.tool.code} and ALL its history – stock movements, shop-floor issues, token requests and notes – for both Master and Active store. Current stock: Master ${modal.tool.master_qty}, Active store ${modal.tool.secondary_qty} ${modal.tool.unit}. This cannot be undone. To keep the history, set the tool Inactive with Edit instead.`}
-          fields={[{ name: 'confirm', label: `Type the tool code “${modal.tool.code}” to confirm`, required: true, placeholder: modal.tool.code }]}
+          intro={`This permanently deletes the tool ${modal.tool.code} ${modal.tool.name}${modal.tool.spec ? ` (${modal.tool.spec})` : ''} and ALL its history – stock movements, shop-floor issues, token requests and notes – for both Master and Active store. Current stock: Master ${modal.tool.master_qty}, Active store ${modal.tool.secondary_qty} ${modal.tool.unit}. This cannot be undone. To keep the history, set the tool Inactive with Edit instead.`}
+          fields={[{ name: 'confirm', label: `Type the brand “${modal.tool.code}” to confirm`, required: true, placeholder: modal.tool.code }]}
           submitLabel="Delete permanently"
           variant="red"
           onClose={close}
