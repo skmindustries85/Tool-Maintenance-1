@@ -125,10 +125,10 @@ export function Card({ className = '', children }) {
   return <div className={`rounded-3xl border border-slate-200/80 bg-white shadow-sm shadow-slate-200/50 ${className}`}>{children}</div>;
 }
 
-export function Table({ head, children, empty }) {
+export function Table({ head, children, empty, dense = false }) {
   return (
     <Card className="overflow-x-auto">
-      <table className="w-full min-w-[820px] text-sm [&_td_.flex-wrap]:flex-nowrap">
+      <table className={`w-full min-w-[820px] text-sm [&_td_.flex-wrap]:flex-nowrap ${dense ? '[&_td]:px-2.5 [&_th]:px-2.5' : ''}`}>
         <thead>
           <tr className="border-b border-slate-100 text-left text-[11px] uppercase tracking-[0.15em] text-slate-400">
             {head.map((h, i) => (

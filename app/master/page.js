@@ -81,7 +81,7 @@ export default function MasterPage() {
                 </div>
                 <div className="flex gap-1">
                   <Btn variant="green" onClick={() => act('approve_tool', { p_tool: t.id }, `${t.name} approved`)}>Approve</Btn>
-                  <Btn variant="ghost" onClick={() => setModal({ type: 'edit', tool: t })}>Edit</Btn>
+                  <Btn variant="ghost" className="!px-3" onClick={() => setModal({ type: 'edit', tool: t })}>Edit</Btn>
                   <Btn variant="ghost" onClick={() => { if (confirm(`Reject and delete ${t.name}?`)) act('reject_tool', { p_tool: t.id }, `${t.name} rejected`); }}>Reject</Btn>
                 </div>
               </li>
@@ -115,7 +115,8 @@ export default function MasterPage() {
       </div>
 
       <Table
-        head={['Brand', 'Tool', 'Class', 'Master stock', 'Min', 'Active store', 'Actions']}
+        dense
+        head={['Brand', 'Tool', 'Class', 'Master stock', 'Min', 'Active store', 'Damaged from Active', 'Actions']}
         empty={list.length === 0 && (tools.length === 0 ? 'No tools yet – click “Add tool”.' : 'Nothing matches.')}
       >
         {list.map((t) => (
@@ -128,24 +129,27 @@ export default function MasterPage() {
             <Td><ClassPill cls={t.tool_class} /> {!t.active && <Pill>inactive</Pill>}</Td>
             <Td>
               <StockCell qty={t.master_qty} min={t.master_min} unit={t.unit} />
-              {(t.master_damaged || 0) > 0 && (
-                <button className="mt-0.5 block text-xs text-red-600 hover:underline" onClick={() => setModal({ type: 'scrap', tool: t })}>
-                  {t.master_damaged} damaged with master · Scrap
-                </button>
-              )}
             </Td>
             <Td className="tabular-nums text-slate-500">{t.master_min}</Td>
             <Td className="tabular-nums">
               {t.secondary_qty}
-              {(t.active_damaged || 0) > 0 && <span className="block text-xs text-red-600">{t.active_damaged} damaged</span>}
+            </Td>
+            <Td>
+              {(t.master_damaged || 0) > 0 ? (
+                <span className="flex items-center gap-2">
+                  <span className="font-semibold tabular-nums text-red-600">{t.master_damaged} <span className="text-xs font-normal">{t.unit}</span></span>
+                  <Btn variant="ghost" className="!px-2.5 !py-0.5 !text-xs" onClick={() => setModal({ type: 'scrap', tool: t })}>Scrap</Btn>
+                </span>
+              ) : <span className="tabular-nums text-slate-400">0</span>}
+              {(t.active_damaged || 0) > 0 && <span className="mt-0.5 block text-xs text-slate-500">+{t.active_damaged} still in Active store</span>}
             </Td>
             <Td>
               <div className="flex flex-wrap gap-1">
-                <Btn variant="ghost" onClick={() => setModal({ type: 'receive', tool: t })}>Receive</Btn>
-                <Btn variant="ghost" onClick={() => setModal({ type: 'transfer', tool: t })}>Send → Active</Btn>
-                <Btn variant="ghost" onClick={() => setModal({ type: 'adjust', tool: t })}>Adjust</Btn>
-                <Btn variant="ghost" onClick={() => setModal({ type: 'edit', tool: t })}>Edit</Btn>
-                <Btn variant="ghost" className="!border-red-200 !text-red-600 hover:!bg-red-50" onClick={() => setModal({ type: 'delete', tool: t })}>Delete</Btn>
+                <Btn variant="ghost" className="!px-3" onClick={() => setModal({ type: 'receive', tool: t })}>Receive</Btn>
+                <Btn variant="ghost" className="!px-3" onClick={() => setModal({ type: 'transfer', tool: t })}>Send → Active</Btn>
+                <Btn variant="ghost" className="!px-3" onClick={() => setModal({ type: 'adjust', tool: t })}>Adjust</Btn>
+                <Btn variant="ghost" className="!px-3" onClick={() => setModal({ type: 'edit', tool: t })}>Edit</Btn>
+                <Btn variant="ghost" className="!border-red-200 !px-3 !text-red-600 hover:!bg-red-50" onClick={() => setModal({ type: 'delete', tool: t })}>Delete</Btn>
               </div>
             </Td>
           </tr>
