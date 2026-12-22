@@ -9,6 +9,7 @@ export const toolFields = [
   { name: 'name', label: 'Name', required: true, placeholder: 'e.g. CNMG 120408 insert' },
   { name: 'tool_type', label: 'Type', type: 'select', options: typeOptions },
   { name: 'spec', label: 'Recommended use', placeholder: 'e.g. Steel roughing, cast iron finishing' },
+  { name: 'location', label: 'Location', placeholder: 'optional – where it is kept, e.g. Rack A3 / Cabinet 2' },
   { name: 'unit', label: 'Unit', placeholder: 'pcs' },
   { name: 'master_min', label: 'Master minimum (warn at or below)', type: 'number', min: 0, required: true },
   { name: 'secondary_min', label: 'Active store minimum (warn at or below)', type: 'number', min: 0, required: true },
@@ -19,10 +20,12 @@ export const toolDefaults = { unit: 'pcs', master_min: 5, secondary_min: 2, open
 export const addToolArgs = (v) => ({
   p_code: v.code, p_name: v.name, p_type: v.tool_type, p_spec: v.spec || null, p_unit: v.unit || 'pcs',
   p_master_min: v.master_min ?? 0, p_secondary_min: v.secondary_min ?? 0, p_opening: v.opening ?? 0,
+  p_location: v.location || null,
 });
 
 // For correcting a tool that is still waiting for approval
 export const pendingToolArgs = (id, v) => ({
   p_tool: id, p_code: v.code, p_name: v.name, p_type: v.tool_type, p_spec: v.spec || null, p_unit: v.unit || 'pcs',
   p_master_min: v.master_min ?? 0, p_secondary_min: v.secondary_min ?? 0,
+  p_location: v.location || null,
 });

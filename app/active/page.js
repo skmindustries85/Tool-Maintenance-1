@@ -44,7 +44,7 @@ export default function ActivePage() {
   const awaiting = tools.filter((t) => !t.approved);
   const list = tools.filter(
     (t) => t.approved && t.active && (cls === 'all' || t.tool_class === cls) &&
-      `${t.code} ${t.name} ${t.tool_type} ${t.spec || ''}`.toLowerCase().includes(q.toLowerCase())
+      `${t.code} ${t.name} ${t.tool_type} ${t.spec || ''} ${t.location || ''}`.toLowerCase().includes(q.toLowerCase())
   );
   const toolOf = (id) => tools.find((t) => t.id === id);
   const done = async (msg) => { await reload(); await load(); notify(msg); };
@@ -150,7 +150,7 @@ export default function ActivePage() {
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Tabs value={cls} onChange={setCls} options={CLASS_TABS} />
-        <SearchBox value={q} onChange={setQ} placeholder="Search brand, name, size…" />
+        <SearchBox value={q} onChange={setQ} placeholder="Search brand, name, use, location…" />
       </div>
 
       <Table head={['Brand', 'Tool', 'Class', 'Ready to issue', 'Damaged (returned)', 'Min', 'On shop floor', 'Actions']} empty={list.length === 0 && 'No tools.'}>
@@ -160,6 +160,7 @@ export default function ActivePage() {
             <Td>
               <p className="font-medium">{t.name}</p>
               <p className="text-xs text-slate-500">{t.tool_type}{t.spec ? ` · ${t.spec}` : ''}</p>
+              {t.location && <p className="text-xs text-slate-500">📍 {t.location}</p>}
             </Td>
             <Td><ClassPill cls={t.tool_class} /></Td>
             <Td><StockCell qty={t.secondary_qty} min={t.secondary_min} unit={t.unit} /></Td>
@@ -190,7 +191,7 @@ export default function ActivePage() {
           title={`Correct ${modal.tool.code} ${modal.tool.name}`}
           intro="Still waiting for master approval – you can change any detail."
           fields={toolFields}
-          initial={{ ...modal.tool, spec: modal.tool.spec || '' }}
+          initial={{ ...modal.tool, spec: modal.tool.spec || '', location: modal.tool.location || '' }}
           submitLabel="Save changes"
           onClose={() => setModal(null)}
           onSubmit={async (v) => {
