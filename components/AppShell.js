@@ -11,9 +11,11 @@ export const useApp = () => useContext(AppCtx);
 const NAV = [
   { href: '/master', label: 'Master Storage', dot: 'bg-blue-500', masterOnly: true, badge: 'approvals' },
   { href: '/active', label: 'Active Store', dot: 'bg-emerald-500' },
-  { href: '/shopfloor', label: 'Shop Floor', dot: 'bg-orange-500' },
+  { href: '/shopfloor', label: 'Shop Floor', dot: 'bg-orange-500', badge: 'toAccept' },
+  { href: '/employees', label: 'Employees' },
+  { href: '/machines', label: 'Machines' },
   { href: '/tokens', label: 'Tokens', masterOnly: true, badge: 'tokens' },
-  { href: '/history', label: 'History' },
+  { href: '/history', label: 'History', badge: 'corrections' },
   { href: '/users', label: 'Users', masterOnly: true, badge: 'pendingUsers' },
 ];
 const MASTER_ONLY = ['/master', '/tokens', '/users'];
@@ -55,7 +57,7 @@ function WarningPanel({ tools, isMaster, counts }) {
   const secLow = live.filter((t) => t.secondary_qty > 0 && t.secondary_qty <= t.secondary_min).sort((a, b) => a.secondary_qty - b.secondary_qty);
   const masLow = isMaster ? live.filter((t) => t.master_qty <= t.master_min).sort((a, b) => a.master_qty - b.master_qty) : [];
   const total = secEmpty.length + secLow.length + masLow.length;
-  const extras = isMaster && (counts.approvals > 0 || counts.tokens > 0);
+  const extras = isMaster ? counts.approvals > 0 || counts.tokens > 0 || counts.corrections > 0 : counts.toAccept > 0;
   if (!total && !extras) return null;
 
   return (
@@ -69,6 +71,16 @@ function WarningPanel({ tools, isMaster, counts }) {
             {isMaster && counts.tokens > 0 && (
               <Link href="/tokens" className="rounded-full bg-amber-100 px-3 py-1 font-medium text-amber-900 hover:bg-amber-200">
                 {counts.tokens} token request{counts.tokens > 1 ? 's' : ''} open →
+              </Link>
+            )}
+            {isMaster && counts.corrections > 0 && (
+              <Link href="/history" className="rounded-full bg-red-100 px-3 py-1 font-medium text-red-900 hover:bg-red-200">
+                {counts.corrections} mistake report{counts.corrections > 1 ? 's' : ''} →
+              </Link>
+            )}
+            {!isMaster && counts.toAccept > 0 && (
+              <Link href="/active" className="rounded-full bg-orange-100 px-3 py-1 font-medium text-orange-900 hover:bg-orange-200">
+                {counts.toAccept} issue{counts.toAccept > 1 ? 's' : ''} by master to accept →
               </Link>
             )}
             {isMaster && counts.approvals > 0 && (
@@ -102,7 +114,7 @@ export default function AppShell({ children }) {
   const [session, setSession] = useState(undefined); // undefined = still loading
   const [profile, setProfile] = useState(null);
   const [tools, setTools] = useState([]);
-  const [counts, setCounts] = useState({ tokens: 0, approvals: 0, pendingUsers: 0 });
+  const [counts, setCounts] = useState({ tokens: 0, approvals: 0, pendingUsers: 0, corrections: 0, toAccept: 0 });
   const [toast, setToast] = useState(null);
   const [configError, setConfigError] = useState('');
   const [recovery, setRecovery] = useState(false);
@@ -144,16 +156,20 @@ export default function AppShell({ children }) {
   const reload = useCallback(async () => {
     if (!role || role === 'pending' || role === 'error' || role === 'removed') return;
     if (typeof document !== 'undefined' && document.hidden) return; // don't poll in background tabs
-    const [t, tk, pu] = await Promise.all([
+    const [t, tk, pu, co, ta] = await Promise.all([
       sb().from('tools').select('*').order('name'),
       isMaster ? sb().from('tokens').select('id', { count: 'exact', head: true }).eq('status', 'open') : Promise.resolve({ count: 0 }),
       isMaster ? sb().from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'pending') : Promise.resolve({ count: 0 }),
+      isMaster ? sb().from('corrections').select('id', { count: 'exact', head: true }).eq('status', 'open') : Promise.resolve({ count: 0 }),
+      !isMaster ? sb().from('issues').select('id', { count: 'exact', head: true }).eq('status', 'open').eq('accepted', false) : Promise.resolve({ count: 0 }),
     ]);
     if (t.error) return notify('Could not load tools: ' + t.error.message, 'error');
     if (t.data) setTools(t.data);
     setCounts({
       tokens: tk.count || 0,
       pendingUsers: pu.count || 0,
+      corrections: co.count || 0,
+      toAccept: ta.count || 0,
       approvals: (t.data || []).filter((x) => !x.approved).length,
     });
   }, [role, isMaster]); // eslint-disable-line react-hooks/exhaustive-deps

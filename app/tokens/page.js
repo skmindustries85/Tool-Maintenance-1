@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '@/components/AppShell';
 import { sb, rpc, tokenNo, fmtDate } from '@/lib/supabase';
@@ -13,13 +14,15 @@ export default function TokensPage() {
   const [rows, setRows] = useState([]);
   const [view, setView] = useState('active');
   const [modal, setModal] = useState(null);
+  const [reports, setReports] = useState(0);
 
   const load = useCallback(async () => {
-    let qb = sb().from('tokens').select('*, tool:tools(name, code, unit, master_qty, secondary_qty), requester:profiles(full_name, email)').order('id', { ascending: false }).limit(300);
+    let qb = sb().from('tokens').select('*, tool:tools(name, code, unit, master_qty, secondary_qty, active_damaged, master_damaged), requester:profiles(full_name, email)').order('id', { ascending: false }).limit(300);
     if (view === 'active') qb = qb.in('status', ['open', 'dispatched', 'received']);
     if (view === 'done') qb = qb.in('status', ['closed', 'rejected']);
-    const { data } = await qb;
+    const [{ data }, rp] = await Promise.all([qb, sb().from('corrections').select('id', { count: 'exact', head: true }).eq('status', 'open')]);
     setRows(data || []);
+    setReports(rp.count || 0);
   }, [view]);
   useEffect(() => { load(); }, [load, tools]);
 
@@ -37,6 +40,13 @@ export default function TokensPage() {
         subtitle="Tool requests from the Active store. Send the stock, then close the token once the store has received it."
       />
 
+      {reports > 0 && (
+        <Card className="mb-4 flex flex-wrap items-center justify-between gap-2 border-red-300 bg-red-50/60 p-3 text-sm">
+          <span><b>{reports} mistake report{reports > 1 ? 's' : ''}</b> from the Active store – check and undo the wrong entries in History.</span>
+          <Link href="/history" className="rounded-full bg-red-600 px-4 py-1.5 font-medium text-white hover:bg-red-700">Open History →</Link>
+        </Card>
+      )}
+
       <Card className="mb-4 flex flex-wrap items-center gap-2 p-3 text-sm text-slate-600">
         <b className="mr-1 text-slate-800">Flow:</b>
         <Pill tone="amber">Open</Pill> store requests →
@@ -52,10 +62,13 @@ export default function TokensPage() {
       <Table head={['Token', 'Tool', 'Requested', 'Sent', 'Status', 'Raised', 'Notes', 'Actions']} empty={rows.length === 0 && 'No tokens.'}>
         {rows.map((t) => (
           <tr key={t.id}>
-            <Td className="font-mono font-semibold">{tokenNo(t.id)}</Td>
+            <Td className="font-mono font-semibold">
+              {tokenNo(t.id)}
+              <div className="mt-1">{t.kind === 'exchange' ? <Pill tone="red">Damaged exchange</Pill> : <Pill tone="green">Stock</Pill>}</div>
+            </Td>
             <Td>
               <p className="font-medium">{t.tool?.name}</p>
-              <p className="text-xs text-slate-500"><span className="font-mono">{t.tool?.code}</span> · master {t.tool?.master_qty} · active {t.tool?.secondary_qty}</p>
+              <p className="text-xs text-slate-500"><span className="font-mono">{t.tool?.code}</span> · master {t.tool?.master_qty} · active {t.tool?.secondary_qty}{t.kind === 'exchange' && <> · damaged in active {t.tool?.active_damaged}</>}</p>
             </Td>
             <Td className="tabular-nums">{t.qty_requested} {t.tool?.unit}</Td>
             <Td className="tabular-nums">{t.qty_dispatched || '—'}</Td>
@@ -99,10 +112,13 @@ export default function TokensPage() {
 
       {modal?.type === 'dispatch' && (
         <FormModal
-          title={`Dispatch ${tokenNo(modal.row.id)}`}
-          intro={`${modal.row.tool.name}: requested ${modal.row.qty_requested}, Master has ${modal.row.tool.master_qty} ${modal.row.tool.unit}. Stock moves from Master to the Active store now.`}
+          title={`${modal.row.kind === 'exchange' ? 'Exchange' : 'Dispatch'} ${tokenNo(modal.row.id)}`}
+          intro={modal.row.kind === 'exchange'
+            ? `${modal.row.tool.name}: the Active store is sending ${modal.row.qty_requested} damaged ${modal.row.tool.unit}. Send the same number of NEW pcs (Master has ${modal.row.tool.master_qty}). The damaged pcs move to Master damaged stock – scrap them later from Master Storage.`
+            : `${modal.row.tool.name}: requested ${modal.row.qty_requested}, Master has ${modal.row.tool.master_qty} ${modal.row.tool.unit}. Stock moves from Master to the Active store now.`}
           fields={[
-            { name: 'qty', label: 'Quantity to send', type: 'number', min: 1, max: modal.row.tool.master_qty, required: true },
+            { name: 'qty', label: modal.row.kind === 'exchange' ? 'New pcs to send (= damaged pcs taken back)' : 'Quantity to send', type: 'number', min: 1,
+              max: modal.row.kind === 'exchange' ? Math.min(modal.row.qty_requested, modal.row.tool.master_qty) : modal.row.tool.master_qty, required: true },
             { name: 'note', label: 'Note to store' },
           ]}
           initial={{ qty: Math.min(modal.row.qty_requested, modal.row.tool.master_qty) }}

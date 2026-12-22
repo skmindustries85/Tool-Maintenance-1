@@ -7,6 +7,7 @@ import { Btn, ClassPill, FormModal, PageHeader, Pill, SearchBox, Table, Tabs, Td
 export default function ShopFloorPage() {
   const { tools, profile, reload, notify } = useApp();
   const canStore = ['master', 'storekeeper'].includes(profile.role);
+  const isStore = profile.role === 'storekeeper';
   const [rows, setRows] = useState([]);
   const [view, setView] = useState('open');
   const [cls, setCls] = useState('all');
@@ -16,8 +17,8 @@ export default function ShopFloorPage() {
   const load = useCallback(async () => {
     const { data } = await sb()
       .from('issues')
-      .select('*, tool:tools(id, name, code, tool_class, unit, secondary_qty), issuer:profiles(full_name, email)')
-      .eq('status', view)
+      .select('*, tool:tools(id, name, code, tool_class, unit, secondary_qty), issuer:profiles!issues_issued_by_fkey(full_name, email, role), acceptor:profiles!issues_accepted_by_fkey(full_name, email)')
+      .in('status', view === 'open' ? ['open'] : ['closed', 'cancelled'])
       .order(view === 'open' ? 'issued_at' : 'closed_at', { ascending: false })
       .limit(300);
     setRows(data || []);
@@ -36,11 +37,11 @@ export default function ShopFloorPage() {
       <PageHeader
         accent="orange"
         title="03. Shop Floor"
-        subtitle="Tools issued to employees, machines and jobs. Return them here, or exchange damaged ones for new."
+        subtitle="Tools issued to employees, machines and jobs. Return them here, or exchange damaged ones for new. Mistake? Report it from History."
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Tabs value={view} onChange={setView} options={[{ value: 'open', label: 'In use' }, { value: 'closed', label: 'Returned / closed' }]} />
+        <Tabs value={view} onChange={setView} options={[{ value: 'open', label: 'In use' }, { value: 'closed', label: 'Returned / closed / undone' }]} />
         <Tabs value={cls} onChange={setCls} options={CLASS_TABS} />
         <SearchBox value={q} onChange={setQ} placeholder="Tool, employee, machine…" />
       </div>
@@ -63,19 +64,29 @@ export default function ShopFloorPage() {
               <Td className="text-slate-600">{[r.machine, r.job].filter(Boolean).join(' · ') || '—'}</Td>
               <Td className="whitespace-nowrap text-xs text-slate-500">
                 {fmtDate(view === 'open' ? r.issued_at : r.closed_at)}
-                <br />by {r.issuer?.full_name || r.issuer?.email || '—'}
+                <br />by {r.issuer?.full_name || r.issuer?.email || '—'}{r.issuer?.role === 'master' && ' (master)'}
+                {r.accepted
+                  ? r.issuer?.role === 'master' && r.acceptor && <><br />accepted by {r.acceptor.full_name || r.acceptor.email}</>
+                  : <><br /><Pill tone="amber">Waiting for store to accept</Pill></>}
               </Td>
               <Td className="text-xs">
                 <div className="flex flex-wrap gap-1">
                   {r.exchanged_qty > 0 && <Pill tone="violet">{r.exchanged_qty} exchanged</Pill>}
                   {r.returned_ok_qty > 0 && <Pill tone="green">{r.returned_ok_qty} returned OK</Pill>}
                   {r.damaged_qty > 0 && <Pill tone="red">{r.damaged_qty} damaged</Pill>}
+                  {r.status === 'cancelled' && <Pill>Undone</Pill>}
                 </div>
                 {r.remark && <p className="mt-1 text-slate-500">{r.remark}</p>}
               </Td>
               <Td>
                 {view === 'open' && canStore && (
                   <div className="flex flex-wrap gap-1">
+                    {isStore && !r.accepted && (
+                      <Btn variant="orange" onClick={async () => {
+                        try { await rpc('accept_issue', { p_issue: r.id }); await done(`Issue #${r.id} accepted`); }
+                        catch (e) { notify(e.message, 'error'); }
+                      }}>Accept</Btn>
+                    )}
                     <Btn variant={isInsert ? 'orange' : 'ghost'} onClick={() => setModal({ type: 'exchange', row: r })}>Exchange damaged</Btn>
                     <Btn variant={isInsert ? 'ghost' : 'green'} onClick={() => setModal({ type: 'return', row: r })}>{isInsert ? 'Return / close' : 'Return'}</Btn>
                   </div>
@@ -91,7 +102,7 @@ export default function ShopFloorPage() {
         return (
           <FormModal
             title={`Exchange damaged – ${r.tool.name}`}
-            intro={`${r.issued_to} has ${r.qty} ${r.tool.unit}. Damaged pcs go to scrap and the same number of NEW pcs is given from the Active store (has ${t.secondary_qty}).`}
+            intro={`${r.issued_to} has ${r.qty} ${r.tool.unit}. Damaged pcs are kept as Active store damaged stock (to exchange with Master later) and the same number of NEW pcs is given from the Active store (has ${t.secondary_qty}).`}
             fields={[
               { name: 'damaged', label: 'Damaged pcs to exchange', type: 'number', min: 1, max: r.qty, required: true },
               { name: 'remark', label: 'Damage remark', placeholder: 'e.g. chipped edge, broken tip' },
@@ -113,10 +124,10 @@ export default function ShopFloorPage() {
         return (
           <FormModal
             title={`${isInsert ? 'Return / close' : 'Return'} – ${r.tool.name}`}
-            intro={`${r.issued_to} has ${r.qty} ${r.tool.unit}. Good pcs go back to the Active store; damaged pcs are scrapped. Total must equal ${r.qty}.`}
+            intro={`${r.issued_to} has ${r.qty} ${r.tool.unit}. Good pcs go back to the Active store; damaged pcs go to the Active store damaged stock (to exchange with Master). Total must equal ${r.qty}.`}
             fields={[
               { name: 'ok', label: isInsert ? 'Unused / reusable pcs (back to store)' : 'Good pcs (back to store)', type: 'number', min: 0, max: r.qty, required: true },
-              { name: 'damaged', label: isInsert ? 'Worn-out / damaged pcs (scrap)' : 'Damaged / broken pcs (scrap)', type: 'number', min: 0, max: r.qty, required: true },
+              { name: 'damaged', label: isInsert ? 'Worn-out / damaged pcs (to damaged stock)' : 'Damaged / broken pcs (to damaged stock)', type: 'number', min: 0, max: r.qty, required: true },
               { name: 'remark', label: 'Remark' },
             ]}
             initial={isInsert ? { ok: 0, damaged: r.qty } : { ok: r.qty, damaged: 0 }}

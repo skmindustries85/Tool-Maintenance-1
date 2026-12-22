@@ -90,6 +90,22 @@ export default function MasterPage() {
         </Card>
       )}
 
+      {tools.some((t) => (t.master_damaged || 0) > 0) && (
+        <Card className="mb-5 border-red-200 p-4">
+          <h2 className="mb-1 font-semibold">Damaged tools with master</h2>
+          <p className="mb-2 text-xs text-slate-500">Received from the Active store in exchange for new pcs. Scrap them once disposed of.</p>
+          <ul className="flex flex-wrap gap-2 text-sm">
+            {tools.filter((t) => (t.master_damaged || 0) > 0).map((t) => (
+              <li key={t.id}>
+                <button className="rounded-full border border-red-200 bg-red-50 px-3 py-1 hover:bg-red-100" onClick={() => setModal({ type: 'scrap', tool: t })}>
+                  <span className="font-mono text-xs">{t.code}</span> {t.name} · <b className="text-red-700">{t.master_damaged}</b>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Tabs value={cls} onChange={setCls} options={CLASS_TABS} />
         <SearchBox value={q} onChange={setQ} placeholder="Search brand, name, size…" />
@@ -110,9 +126,19 @@ export default function MasterPage() {
               <p className="text-xs text-slate-500">{t.tool_type}{t.spec ? ` · ${t.spec}` : ''}</p>
             </Td>
             <Td><ClassPill cls={t.tool_class} /> {!t.active && <Pill>inactive</Pill>}</Td>
-            <Td><StockCell qty={t.master_qty} min={t.master_min} unit={t.unit} /></Td>
+            <Td>
+              <StockCell qty={t.master_qty} min={t.master_min} unit={t.unit} />
+              {(t.master_damaged || 0) > 0 && (
+                <button className="mt-0.5 block text-xs text-red-600 hover:underline" onClick={() => setModal({ type: 'scrap', tool: t })}>
+                  {t.master_damaged} damaged with master · Scrap
+                </button>
+              )}
+            </Td>
             <Td className="tabular-nums text-slate-500">{t.master_min}</Td>
-            <Td className="tabular-nums">{t.secondary_qty}</Td>
+            <Td className="tabular-nums">
+              {t.secondary_qty}
+              {(t.active_damaged || 0) > 0 && <span className="block text-xs text-red-600">{t.active_damaged} damaged</span>}
+            </Td>
             <Td>
               <div className="flex flex-wrap gap-1">
                 <Btn variant="ghost" onClick={() => setModal({ type: 'receive', tool: t })}>Receive</Btn>
@@ -221,12 +247,34 @@ export default function MasterPage() {
         />
       )}
 
+      {modal?.type === 'scrap' && (
+        <FormModal
+          title={`Scrap damaged – ${modal.tool.name}`}
+          intro={`Master holds ${modal.tool.master_damaged} damaged ${modal.tool.unit} received from the Active store. Scrapped pcs leave the store for good (logged in History).`}
+          fields={[
+            { name: 'qty', label: 'Damaged pcs to scrap', type: 'number', min: 1, max: modal.tool.master_damaged, required: true },
+            { name: 'remark', label: 'Remark', placeholder: 'e.g. sent for regrinding / scrap bin' },
+          ]}
+          initial={{ qty: modal.tool.master_damaged }}
+          submitLabel="Scrap"
+          variant="red"
+          onClose={close}
+          onSubmit={async (v) => {
+            await rpc('scrap_damaged', { p_tool: modal.tool.id, p_qty: v.qty, p_remark: v.remark || null });
+            await done(`${v.qty} damaged ${modal.tool.name} scrapped`);
+          }}
+        />
+      )}
+
       {modal?.type === 'adjust' && (
         <FormModal
           title={`Stock correction – ${modal.tool.name}`}
-          intro={`Use after a physical count. Master: ${modal.tool.master_qty}, Active store: ${modal.tool.secondary_qty}. The change is logged in History.`}
+          intro={`Use after a physical count. Master: ${modal.tool.master_qty}, Active store: ${modal.tool.secondary_qty}, damaged in Active store: ${modal.tool.active_damaged || 0}, damaged with master: ${modal.tool.master_damaged || 0}. The change is logged in History. To reverse a wrong entry, use Undo in History instead.`}
           fields={[
-            { name: 'loc', label: 'Location', type: 'select', options: [{ value: 'master', label: 'Master storage' }, { value: 'active', label: 'Active store' }] },
+            { name: 'loc', label: 'Location', type: 'select', options: [
+              { value: 'master', label: 'Master storage' }, { value: 'active', label: 'Active store' },
+              { value: 'active_damaged', label: 'Active store – damaged' }, { value: 'master_damaged', label: 'Master – damaged' },
+            ] },
             { name: 'qty', label: 'Correct quantity', type: 'number', min: 0, required: true },
             { name: 'reason', label: 'Reason', required: true, placeholder: 'e.g. Physical count Dec' },
           ]}

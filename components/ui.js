@@ -79,7 +79,7 @@ export function Btn({ variant = 'primary', className = '', ...props }) {
   return (
     <button
       {...props}
-      className={`inline-flex items-center justify-center gap-1 rounded-full px-4 py-1.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${v} ${className}`}
+      className={`inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${v} ${className}`}
     />
   );
 }
@@ -145,7 +145,7 @@ export function Table({ head, children, empty }) {
 
 export const Td = ({ className = '', children }) => <td className={`px-4 py-3 align-middle ${className}`}>{children}</td>;
 
-export function Modal({ title, onClose, children }) {
+export function Modal({ title, onClose, children, wide = false }) {
   const titleId = useId();
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
@@ -154,7 +154,7 @@ export function Modal({ title, onClose, children }) {
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 p-4 backdrop-blur-sm" onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl bg-white shadow-2xl" onMouseDown={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-labelledby={titleId} className={`max-h-[90vh] w-full ${wide ? 'max-w-5xl' : 'max-w-md'} overflow-y-auto rounded-3xl bg-white shadow-2xl`} onMouseDown={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-6 pb-2 pt-5">
           <h3 id={titleId} className="text-lg font-medium tracking-tight">{title}</h3>
           <button type="button" aria-label="Close" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full text-xl leading-none text-slate-400 hover:bg-slate-100 hover:text-slate-700">×</button>
