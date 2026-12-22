@@ -8,7 +8,7 @@ export const toolFields = [
   { name: 'code', label: 'Tool brand', required: true, placeholder: 'e.g. SECO' },
   { name: 'name', label: 'Name', required: true, placeholder: 'e.g. CNMG 120408 insert' },
   { name: 'tool_type', label: 'Type', type: 'select', options: typeOptions },
-  { name: 'spec', label: 'Specification / size', placeholder: 'e.g. Ø8 mm HSS, grade P25' },
+  { name: 'spec', label: 'Recommended use', placeholder: 'e.g. Steel roughing, cast iron finishing' },
   { name: 'unit', label: 'Unit', placeholder: 'pcs' },
   { name: 'master_min', label: 'Master minimum (warn at or below)', type: 'number', min: 0, required: true },
   { name: 'secondary_min', label: 'Active store minimum (warn at or below)', type: 'number', min: 0, required: true },
