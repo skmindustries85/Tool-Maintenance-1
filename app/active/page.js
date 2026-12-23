@@ -153,14 +153,18 @@ export default function ActivePage() {
         <SearchBox value={q} onChange={setQ} placeholder="Search brand, name, use, location…" />
       </div>
 
-      <Table head={['Brand', 'Tool', 'Class', 'Ready to issue', 'Damaged (returned)', 'Min', 'On shop floor', 'Actions']} empty={list.length === 0 && 'No tools.'}>
+      <Table dense head={['Brand', 'Tool', 'Class', 'Ready to issue', 'Damaged', 'Min', 'On shop floor', 'Actions']} empty={list.length === 0 && 'No tools.'}>
         {list.map((t) => (
           <tr key={t.id}>
             <Td className="font-mono text-xs">{t.code}</Td>
             <Td>
-              <p className="font-medium">{t.name}</p>
+              <p className="flex flex-wrap items-center gap-1.5 font-medium">
+                <span className="whitespace-nowrap">{t.name}</span>
+                {t.location && (
+                  <span title="Where it is kept" className="whitespace-nowrap rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 ring-1 ring-blue-200">📍 {t.location}</span>
+                )}
+              </p>
               <p className="text-xs text-slate-500">{t.tool_type}{t.spec ? ` · ${t.spec}` : ''}</p>
-              {t.location && <p className="text-xs text-slate-500">📍 {t.location}</p>}
             </Td>
             <Td><ClassPill cls={t.tool_class} /></Td>
             <Td><StockCell qty={t.secondary_qty} min={t.secondary_min} unit={t.unit} /></Td>
@@ -207,6 +211,7 @@ export default function ActivePage() {
           intro={
             <>
               Available: <b>{modal.tool.secondary_qty} {modal.tool.unit}</b>.{' '}
+              {modal.tool.location && <>Kept at: <b>📍 {modal.tool.location}</b>.{' '}</>}
               {modal.tool.tool_class === 'insert'
                 ? 'Inserts: when damaged, bring them back for an exchange.'
                 : 'Drills / taps / cutters must be returned after use.'}
